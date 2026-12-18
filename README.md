@@ -12,7 +12,7 @@ This is for a SenseCraft Seeedash dashboard. It is designed at **800 × 480** to
 ### Restart after reboot or logout
 From PowerShell:
 ```powershell
-cd 'C:\Users\cwrwm\Documents\Obsidian\Projects\FrontDoorDisplay'
+cd 'Projects\FrontDoorDisplay'
 python .\local_api.py
 ```
 Keep the terminal window open; stop with Ctrl+C. This is not installed as a Windows service.
