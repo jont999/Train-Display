@@ -10,6 +10,9 @@
     font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
   #warn { display: none; height: 30px; line-height: 30px; background: #000; color: #fff;
     font-weight: 700; font-size: 20px; text-align: center; letter-spacing: 1px; }
+  #pick { display: none; height: 30px; line-height: 24px; border: 3px solid #000; background: #fff; color: #000;
+    font-weight: 700; font-size: 20px; text-align: center; white-space: nowrap; overflow: hidden; }
+  .row.pick { background: #ccc; outline: 3px solid #000; outline-offset: -3px; }
   .sec { height: 26px; line-height: 26px; padding: 0 12px; background: #555; color: #fff;
     font-weight: 700; font-size: 16px; letter-spacing: 1px; display: flex; }
   .sec span.c { font-weight: 400; font-size: 13px; letter-spacing: 0; opacity: .9; }
@@ -34,6 +37,7 @@
 </head>
 <body>
 <div id="warn"></div>
+<div id="pick"></div>
 <div class="sec grid"><span>ARRIVALS</span><span class="c">From</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
 <div id="arr"></div>
 <div class="sec grid"><span>DEPARTURES</span><span class="c">To</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
@@ -42,13 +46,59 @@
 <script>
 var STALE_MIN = 20;   // show warning when data is older than this
 var ROWS = 4;
+// Settings from the page address, e.g. ?drive=15&buffer=5&pickup=17:19
+//   drive  = minutes to drive from home to the station (default 15)
+//   buffer = extra minutes to allow (default 5)
+//   pickup = scheduled arrival time of the train to collect, HH:MM (optional)
+//   now    = HH:MM, testing only
+var Q = {};
+location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+  var p = kv.split('='); if (p[0]) Q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || '');
+});
+var DRIVE = parseInt(Q.drive, 10); if (isNaN(DRIVE)) DRIVE = 15;
+var BUFFER = parseInt(Q.buffer, 10); if (isNaN(BUFFER)) BUFFER = 5;
+function mins(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : NaN; }
+function hhmm(m) { m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), n = m % 60; return (h < 10 ? '0' : '') + h + ':' + (n < 10 ? '0' : '') + n; }
+function londonNow() {
+  if (/^\d{1,2}:\d{2}$/.test(Q.now || '')) return mins(Q.now);
+  try {
+    var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+    var h = 0, m = 0;
+    parts.forEach(function (p) { if (p.type === 'hour') h = +p.value % 24; if (p.type === 'minute') m = +p.value; });
+    return h * 60 + m;
+  } catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+}
+// Returns {index, text} for the arrival to collect, or null
+function pickup(list) {
+  var now = londonNow(), lead = DRIVE + BUFFER, i, r, t;
+  function arrive(r) { var a = mins(r.exp !== '-' ? r.exp : r.time); if (a < now - 120) a += 1440; return a; }
+  if (Q.pickup) {
+    var want = hhmm(mins(Q.pickup));
+    for (i = 0; i < list.length; i++) {
+      r = list[i];
+      if (r.time === want) {
+        if (r.level === 'cancelled') return { index: i, text: want + ' from ' + r.name + ' CANCELLED' };
+        t = arrive(r) - lead;
+        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for ' + r.exp + ' from ' + r.name };
+      }
+    }
+    return { index: -1, text: 'Pickup train ' + want + ' not on the board' };
+  }
+  for (i = 0; i < list.length; i++) {
+    r = list[i];
+    if (!r || r.level === 'cancelled') continue;
+    t = arrive(r) - lead;
+    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for ' + r.exp + ' from ' + r.name };
+  }
+  return null;
+}
 function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-function html(list) {
+function html(list, hi) {
   var out = '';
   for (var i = 0; i < ROWS; i++) {
     var r = list && list[i];
     if (!r) { out += '<div class="row grid empty"><span>-</span></div>'; continue; }
-    out += '<div class="row grid ' + esc(r.level) + '"><span class="t">' + esc(r.time) + '</span>' +
+    out += '<div class="row grid ' + esc(r.level) + (i === hi ? ' pick' : '') + '"><span class="t">' + esc(r.time) + '</span>' +
       '<span class="n">' + esc(r.name) + '</span><span class="e">' + esc(r.exp) + '</span>' +
       '<span class="p">' + esc(r.plat) + '</span><span class="s">' + esc(r.status) + '</span></div>';
   }
@@ -64,11 +114,14 @@ function load() {
   x.onload = function () {
     try {
       var d = JSON.parse(x.responseText);
-      document.getElementById('arr').innerHTML = html(d.arrivals);
-      document.getElementById('dep').innerHTML = html(d.departures);
+      var pk = pickup(d.arrivals || []);
+      document.getElementById('arr').innerHTML = html(d.arrivals, pk ? pk.index : -1);
+      document.getElementById('dep').innerHTML = html(d.departures, -1);
       var ageMin = Math.round((Date.now() - Date.parse(d.generated)) / 60000);
       var stale = isNaN(ageMin) || ageMin > STALE_MIN;
       show(stale ? 'RAIL DATA STALE - last update ' + d.updated : '');
+      var pb = document.getElementById('pick');
+      if (pk && !stale) { pb.style.display = 'block'; pb.textContent = pk.text; } else { pb.style.display = 'none'; }
       document.getElementById('upd').textContent = 'Updated ' + d.updated;
       document.getElementById('age').textContent = isNaN(ageMin) ? '' : (ageMin <= 0 ? 'just now' : ageMin + ' min old');
       document.getElementById('foot').className = stale ? 'stale' : '';
@@ -79,6 +132,7 @@ function load() {
 }
 function fail() {
   show('RAIL DATA UNAVAILABLE');
+  document.getElementById('pick').style.display = 'none';
   document.getElementById('foot').className = 'stale';
   document.getElementById('upd').textContent = 'No data';
 }

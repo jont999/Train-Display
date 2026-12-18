@@ -10,3 +10,15 @@ The page is 800 x 380 and sits under the native Seeedash weather header.
 The arrivals feed names the origin `destination` and the arrival time `public_dep`. This was checked against National Rail.
 
 No keys, passwords or personal data are used. Do not add any to this repository.
+
+## Pickup settings
+
+Add options to the page address in the Seeedash HTML widget:
+
+`https://jont999.github.io/Train-Display/?drive=15&buffer=5&pickup=17:19`
+
+- `drive`: minutes to drive to the station (default 15).
+- `buffer`: extra minutes to allow (default 5).
+- `pickup`: scheduled arrival time of the train to collect, for example `17:19`. If left out, the page picks the next arrival you can still reach in time.
+
+The top bar shows `LEAVE BY hh:mm` and the chosen row is outlined. The time is worked out when the screen refreshes, so it is only as current as the last device refresh.
