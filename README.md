@@ -1,6 +1,6 @@
-# Oxted Front Door Display — local working prototype
+# Oxted train display - local working prototype
 
-This is a **local preview on Zeph**, not a deployed SenseCraft Seeedash dashboard. It is designed at **800 × 480** to match the Seeed reTerminal E1001.
+This is for a SenseCraft Seeedash dashboard. It is designed at **800 × 480** to match the Seeed reTerminal E1001.
 
 ## Open the preview on Zeph
 
