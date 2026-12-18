@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=800, initial-scale=1">
+<title>Oxted Live Trains — E1001 prototype</title>
+<style>
+*{box-sizing:border-box}html,body{width:800px;height:480px;margin:0;overflow:hidden;background:#f9f9f4;color:#111;font:18px/1.2 "Segoe UI",Arial,sans-serif}
+main{height:480px;display:grid;grid-template-rows:76px 171px 171px 62px;padding:0 20px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #171717}
+h1{font-size:43px;letter-spacing:2px;margin:0;font-weight:800}header small{font-weight:700;display:block;font-size:11px;letter-spacing:2px;margin-top:-4px}
+#weather{font-size:28px;font-weight:800;text-align:right}#weather small{font-size:12px;font-weight:600;color:#444}
+section{padding-top:11px;overflow:hidden}section+section{border-top:2px solid #222}
+h2{font-size:19px;font-weight:800;letter-spacing:1px;margin:0 0 7px;display:flex;justify-content:space-between}
+h2 span{font-size:10px;font-weight:600;letter-spacing:0;text-transform:uppercase;align-self:center}
+table{table-layout:fixed;width:100%;border-collapse:collapse}col.time{width:75px}col.route{width:300px}col.exp{width:100px}col.platform{width:58px}col.status{width:auto}
+th{text-align:left;font-weight:800;font-size:11px;text-transform:uppercase;line-height:15px;color:#444}td{font-size:16px;border-bottom:1px solid #bbb;vertical-align:middle;height:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.time,td.exp{font-weight:800;font-variant-numeric:tabular-nums}td.platform{text-align:center}
+.status-pill{font-size:11px;font-weight:800;border:1px solid #333;padding:2px 4px;display:inline-block;white-space:nowrap}
+.status-pill.alert{background:#111;color:#fff}
+footer{border-top:3px solid #111;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+#freshness{font-weight:800}#updated{font-variant-numeric:tabular-nums}#disclaimer{font-size:10px;color:#555;text-align:right}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>OXTED</h1><small>LIVE TRAINS · OXT</small></div>
+<div id="weather">--°C<small>Weather loading</small></div></header>
+<section aria-label="Arrivals">
+<h2>ARRIVALS <span id="arrivalsState">Checking feed…</span></h2>
+<table><colgroup><col class="time"><col class="route"><col class="exp"><col class="platform"><col class="status"></colgroup>
+<thead><tr><th>Due</th><th>From</th><th>Expected</th><th>Plat</th><th>Status</th></tr></thead>
+<tbody id="arrivalsBody"></tbody></table>
+</section>
+<section aria-label="Departures">
+<h2>DEPARTURES <span id="departuresState">Checking feed…</span></h2>
+<table><colgroup><col class="time"><col class="route"><col class="exp"><col class="platform"><col class="status"></colgroup>
+<thead><tr><th>Due</th><th>To</th><th>Expected</th><th>Plat</th><th>Status</th></tr></thead>
+<tbody id="departuresBody"></tbody></table>
+</section>
+<footer><div><div id="freshness">LIVE DATA CHECK PENDING</div><div id="updated">No successful update yet</div></div>
+<div id="disclaimer">Arrivals mapping needs validation<br>Verify journeys with National Rail</div></footer>
+</main>
+<script>
+"use strict";
+const RAIL_ROOT=location.hostname==="127.0.0.1"?"/api/board/":"https://api.railinfo.uk/boards/OXT/";
+const WEATHER_URL="https://api.open-meteo.com/v1/forecast?latitude=51.2579&longitude=-0.0048&current=temperature_2m,weather_code&timezone=Europe%2FLondon";
+const state={arrivals:false,departures:false,weather:false,last:null};
+const now=()=>new Date().toLocaleTimeString("en-GB",{timeZone:"Europe/London",hour:"2-digit",minute:"2-digit"});
+function get(o,...keys){for(const k of keys){const v=o?.[k];if(typeof v==="string"&&v.trim())return v.trim();if(typeof v==="number")return String(v)}return ""}
+function clock(s){const raw=String(s||"").trim();if(/^[0-2]\d[0-5]\d$/.test(raw))return raw.slice(0,2)+":"+raw.slice(2);const m=raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);return m?m[0].padStart(5,"0"):raw}
+function row(mode,o,alias){
+const arrival=mode==="arrivals";
+const due=clock(get(o,...(alias?["public_dep","public_arr","sta"]:arrival?["public_arr","sta","scheduledArrival","time"]:["public_dep","std","scheduledDeparture","time"])));
+const expected=clock(get(o,...(alias?["etd","eta","expected"]:arrival?["eta","expectedArrival","expected"]:["etd","expectedDeparture","expected"])));
+const route=get(o,...(alias?["destination","origin","from"]:arrival?["origin","from","originName"]:["destination","to","destinationName"])).replace(/\(Tps Indic\. Only\)|\(C\)/g,"").trim();
+const platform=get(o,"live_platform","platform","sched_platform")||"—";
+const status=get(o,"status","variation_status","statusText").toLowerCase();
+const cancelled=o.cancelled===true||o.isCancelled===true||status.includes("cancel")||expected.toLowerCase().includes("cancel");
+const delay=Number(o.variation_min);
+const delayed=Number.isFinite(delay)&&delay>0||status.includes("late")||status.includes("delay");
+const label=cancelled?"CANCELLED":delayed?(Number.isFinite(delay)&&delay>0?delay+" MIN LATE":"DELAYED"):(expected&&expected!==due)?"REVISED":"ON TIME";
+if(!/^[0-2]\d:[0-5]\d$/.test(due)||!route)return null;
+return{due,route,expected:cancelled?"—":expected||"—",platform,label,alert:cancelled||delayed};
+}
+function putText(el,tag,text,cls){const c=document.createElement(tag);c.textContent=text;if(cls)c.className=cls;el.appendChild(c);return c}
+function render(mode,rows,label){
+const body=document.getElementById(mode+"Body");body.replaceChildren();
+document.getElementById(mode+"State").textContent=label;
+for(const r of rows.slice(0,4)){
+const tr=document.createElement("tr");
+putText(tr,"td",r.due,"time");putText(tr,"td",r.route,"route");putText(tr,"td",r.expected,"exp");putText(tr,"td",r.platform,"platform");
+const td=putText(tr,"td","","status");putText(td,"span",r.label,"status-pill"+(r.alert?" alert":""));body.appendChild(tr);
+}
+for(let i=rows.length;i<4;i++){
+const tr=document.createElement("tr");putText(tr,"td","—","time");putText(tr,"td",i===0?label:"Awaiting data","route");putText(tr,"td","—","exp");putText(tr,"td","—","platform");putText(tr,"td","—","status");body.appendChild(tr);
+}
+}
+function freshness(){
+const good=Object.entries(state).filter(([k,v])=>["arrivals","departures"].includes(k)&&v).length;
+document.getElementById("freshness").textContent=good===2?"RAIL FEEDS LOADED":good===1?"PARTIAL RAIL DATA":"RAIL DATA UNAVAILABLE";
+if(state.last)document.getElementById("updated").textContent="Last successful update "+state.last+" (UK)";
+}
+async function fetchBoard(mode){
+try{
+const resp=await fetch(RAIL_ROOT+mode+"?limit=8",{cache:"no-store",headers:{"Accept":"application/json"}});
+if(!resp.ok)throw Error("HTTP "+resp.status);
+const j=await resp.json();
+if(j.kind!==mode)throw Error("Unexpected board kind");
+const alias=mode==="arrivals"&&!Array.isArray(j.arrivals)&&Array.isArray(j.departures);
+// Do not label the provider's destination/public_dep values as origin/arrival time.
+// The reported arrivals payload currently lacks independently verified arrival fields.
+if(alias){state[mode]=false;render(mode,[],"ARRIVALS MAPPING UNVERIFIED");freshness();return;}
+const source=Array.isArray(j[mode])?j[mode]:null;
+if(!source)throw Error("Board shape changed");
+const results=source.map(r=>row(mode,r,alias)).filter(Boolean);
+if(source.length&&results.length===0)throw Error("Unrecognised train fields");
+render(mode,results,results.length?"Live board":"No services reported");
+state[mode]=true;state.last=now();
+}catch(e){state[mode]=false;render(mode,[],"LIVE FEED UNAVAILABLE");}
+freshness();
+}
+async function fetchWeather(){
+const el=document.getElementById("weather");
+try{
+const resp=await fetch(WEATHER_URL,{cache:"no-store"});
+if(!resp.ok)throw Error("weather HTTP "+resp.status);
+const json=await resp.json();const temp=json.current?.temperature_2m;
+if(typeof temp!=="number")throw Error("Missing temperature");
+const code=json.current?.weather_code;
+const label=code===0?"Clear":code<=3?"Cloudy":code<=48?"Foggy":code<=67?"Rain":code<=77?"Snow":code<=82?"Showers":code<=86?"Snow showers":"Thunder / unsettled";
+el.replaceChildren(document.createTextNode(Math.round(temp)+"°C"));putText(el,"small",label);state.weather=true;state.last=now();
+}catch(e){el.replaceChildren(document.createTextNode("--°C"));putText(el,"small","Weather unavailable");state.weather=false}
+freshness();
+}
+function run(){fetchBoard("arrivals");fetchBoard("departures");fetchWeather()}
+render("arrivals",[],"Awaiting first update");render("departures",[],"Awaiting first update");run();
+setInterval(run,300000);
+</script>
+</body>
+</html>
