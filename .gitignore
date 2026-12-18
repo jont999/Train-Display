@@ -1,3 +1,6 @@
 __pycache__/
 .vs/
 last_good.json
+*.bak
+*.bak-*
+index.before-*.bak

@@ -22,3 +22,7 @@ Add options to the page address in the Seeedash HTML widget:
 - `pickup`: scheduled arrival time of the train to collect, for example `17:19`. If left out, the page picks the next arrival you can still reach in time.
 
 The top bar shows `LEAVE BY hh:mm` and the chosen row is outlined. The time is worked out when the screen refreshes, so it is only as current as the last device refresh.
+
+## Keeping the schedule alive
+
+GitHub pauses scheduled workflows after 60 days with no repository activity. If the display shows the STALE banner for a long time, open the Actions tab and re-enable the workflow, or push any small commit. Workflow runs themselves do not count as activity.
