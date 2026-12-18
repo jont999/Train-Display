@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=800">
+<title>Oxted trains</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 800px; height: 380px; background: #fff; color: #000;
+    font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+  #warn { display: none; height: 30px; line-height: 30px; background: #000; color: #fff;
+    font-weight: 700; font-size: 20px; text-align: center; letter-spacing: 1px; }
+  .sec { height: 26px; line-height: 26px; padding: 0 12px; background: #555; color: #fff;
+    font-weight: 700; font-size: 16px; letter-spacing: 1px; display: flex; }
+  .sec span.c { font-weight: 400; font-size: 13px; letter-spacing: 0; opacity: .9; }
+  .grid { display: grid; grid-template-columns: 126px 1fr 96px 60px 150px; align-items: center; }
+  .sec.grid > span { font-size: 13px; letter-spacing: 1px; }
+  .row { height: 34px; line-height: 34px; padding: 0 12px; font-size: 25px; font-weight: 700;
+    border-bottom: 1px solid #999; }
+  .row .n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 8px; }
+  .row .p { text-align: center; }
+  .row .s { font-size: 21px; text-align: center; border-radius: 3px; height: 28px; line-height: 28px; }
+  .row.late .s { background: #000; color: #fff; }
+  .row.cancelled { color: #444; }
+  .row.cancelled .t, .row.cancelled .n, .row.cancelled .e { text-decoration: line-through; }
+  .row.cancelled .s { background: #000; color: #fff; }
+  .row.minor .s { border: 2px solid #000; }
+  .row.empty { color: #888; font-weight: 400; }
+  #foot { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; line-height: 26px;
+    padding: 0 12px; font-size: 16px; font-weight: 700; display: flex; justify-content: space-between;
+    background: #ddd; }
+  #foot.stale { background: #000; color: #fff; }
+</style>
+</head>
+<body>
+<div id="warn"></div>
+<div class="sec grid"><span>ARRIVALS</span><span class="c">From</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
+<div id="arr"></div>
+<div class="sec grid"><span>DEPARTURES</span><span class="c">To</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
+<div id="dep"></div>
+<div id="foot"><span id="upd">Loading...</span><span id="age"></span></div>
+<script>
+var STALE_MIN = 20;   // show warning when data is older than this
+var ROWS = 4;
+function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+function html(list) {
+  var out = '';
+  for (var i = 0; i < ROWS; i++) {
+    var r = list && list[i];
+    if (!r) { out += '<div class="row grid empty"><span>-</span></div>'; continue; }
+    out += '<div class="row grid ' + esc(r.level) + '"><span class="t">' + esc(r.time) + '</span>' +
+      '<span class="n">' + esc(r.name) + '</span><span class="e">' + esc(r.exp) + '</span>' +
+      '<span class="p">' + esc(r.plat) + '</span><span class="s">' + esc(r.status) + '</span></div>';
+  }
+  return out;
+}
+function show(msg) {
+  var w = document.getElementById('warn');
+  if (msg) { w.style.display = 'block'; w.textContent = msg; } else { w.style.display = 'none'; }
+}
+function load() {
+  var x = new XMLHttpRequest();
+  x.open('GET', 'data.json?t=' + Date.now(), true);
+  x.onload = function () {
+    try {
+      var d = JSON.parse(x.responseText);
+      document.getElementById('arr').innerHTML = html(d.arrivals);
+      document.getElementById('dep').innerHTML = html(d.departures);
+      var ageMin = Math.round((Date.now() - Date.parse(d.generated)) / 60000);
+      var stale = isNaN(ageMin) || ageMin > STALE_MIN;
+      show(stale ? 'RAIL DATA STALE - last update ' + d.updated : '');
+      document.getElementById('upd').textContent = 'Updated ' + d.updated;
+      document.getElementById('age').textContent = isNaN(ageMin) ? '' : (ageMin <= 0 ? 'just now' : ageMin + ' min old');
+      document.getElementById('foot').className = stale ? 'stale' : '';
+    } catch (e) { fail(); }
+  };
+  x.onerror = fail;
+  x.send();
+}
+function fail() {
+  show('RAIL DATA UNAVAILABLE');
+  document.getElementById('foot').className = 'stale';
+  document.getElementById('upd').textContent = 'No data';
+}
+load();
+</script>
+</body>
+</html>

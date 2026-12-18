@@ -1,0 +1,72 @@
+{
+ "generated": "2026-12-18T15:51:00Z",
+ "updated": "15:51",
+ "arrivals": [
+  {
+   "time": "15:53",
+   "name": "East Grinstead",
+   "exp": "15:51",
+   "plat": "1",
+   "status": "Early",
+   "level": "ok"
+  },
+  {
+   "time": "16:01",
+   "name": "Victoria",
+   "exp": "16:01",
+   "plat": "2",
+   "status": "On time",
+   "level": "ok"
+  },
+  {
+   "time": "16:19",
+   "name": "Uckfield",
+   "exp": "16:26",
+   "plat": "-",
+   "status": "LATE +7",
+   "level": "late"
+  },
+  {
+   "time": "16:35",
+   "name": "London Bridge",
+   "exp": "-",
+   "plat": "2",
+   "status": "CANCELLED",
+   "level": "cancelled"
+  }
+ ],
+ "departures": [
+  {
+   "time": "16:02",
+   "name": "East Grinstead",
+   "exp": "16:02",
+   "plat": "2",
+   "status": "On time",
+   "level": "ok"
+  },
+  {
+   "time": "16:20",
+   "name": "Uckfield",
+   "exp": "16:20",
+   "plat": "1",
+   "status": "+2 min",
+   "level": "minor"
+  },
+  {
+   "time": "16:32",
+   "name": "East Grinstead",
+   "exp": "16:32",
+   "plat": "1",
+   "status": "On time",
+   "level": "ok"
+  },
+  {
+   "time": "16:36",
+   "name": "Uckfield",
+   "exp": "16:36",
+   "plat": "1",
+   "status": "On time",
+   "level": "ok"
+  }
+ ]
+}
