@@ -2,7 +2,7 @@
 
 This is for a SenseCraft Seeedash dashboard. It is designed at **800 × 480** to match the Seeed reTerminal E1001.
 
-## Open the preview on Zeph
+## Open the preview
 
 - Open **http://127.0.0.1:8765/** in a browser while the local test server is running.
 - Local server: [local_api.py](local_api.py), which binds to **127.0.0.1 only** (not externally accessible).
