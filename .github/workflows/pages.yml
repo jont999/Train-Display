@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Test and build data
+        env:
+          RDM_API_KEY: ${{ secrets.RDM_API_KEY }}
+          RDM_BASE_URL: ${{ vars.RDM_BASE_URL }}
         run: |
           python tests/test_build.py
           python build_data.py site/data.json

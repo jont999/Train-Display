@@ -80,7 +80,7 @@ function pickup(list) {
       if (r.time === want) {
         if (r.level === 'cancelled') return { index: i, text: want + ' from ' + r.name + ' CANCELLED' };
         t = arrive(r) - lead;
-        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for ' + r.exp + ' from ' + r.name };
+        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for ' + (r.exp !== '-' ? r.exp : r.time) + ' from ' + r.name };
       }
     }
     return { index: -1, text: 'Pickup train ' + want + ' not on the board' };
@@ -89,7 +89,7 @@ function pickup(list) {
     r = list[i];
     if (!r || r.level === 'cancelled') continue;
     t = arrive(r) - lead;
-    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for ' + r.exp + ' from ' + r.name };
+    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for ' + (r.exp !== '-' ? r.exp : r.time) + ' from ' + r.name };
   }
   return null;
 }
