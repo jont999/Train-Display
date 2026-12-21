@@ -3,13 +3,18 @@
 Static page for a Seeed reTerminal E1001 (800 x 480). Shows Oxted arrivals and departures.
 The page is 800 x 380 and sits under the native Seeedash weather header.
 
-- `build_data.py` fetches the public railinfo.uk boards and writes `site/data.json`.
+- `build_data.py` fetches National Rail boards from the Rail Data Marketplace and writes `site/data.json`.
 - `site/index.html` reads `data.json` and shows it. It warns when data is older than 20 minutes.
 - `.github/workflows/pages.yml` refreshes and publishes the site to GitHub Pages every 5 minutes.
 
-The arrivals feed names the origin `destination` and the arrival time `public_dep`. This was checked against National Rail.
+## Rail data setup
 
-No keys, passwords or personal data are used. Do not add any to this repository.
+1. Register at https://raildata.org.uk and subscribe to **Live Arrival and Departure Boards** (the public one, not the Staff Version).
+2. Copy the consumer key from the product page.
+3. In GitHub: Settings > Secrets and variables > Actions > New repository secret. Name it `RDM_API_KEY`.
+4. Compare the URL on the product's Specification tab with `BASE` in `build_data.py`. If it differs, add an Actions **variable** (not a secret) named `RDM_BASE_URL`, ending at `/api/20220120`.
+
+Never commit the key. This repository is public.
 
 ## Pickup settings
 
