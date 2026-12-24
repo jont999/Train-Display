@@ -169,3 +169,6 @@ if __name__ == "__main__":
     with open(out, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=1)
     print("wrote", out, payload["updated"], "from", payload["source"])
+    for kind in ("arrivals", "departures"):  # shown in the workflow log, for checking
+        for r in payload[kind]:
+            print(" ", kind, r["time"], r["name"], "| exp", r["exp"], "| plat", r["plat"], "|", r["status"])
