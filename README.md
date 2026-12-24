@@ -32,6 +32,12 @@ Add options to the page address in the Seeedash HTML widget:
 
 The top bar shows `LEAVE BY hh:mm` and the chosen row is outlined. The time is worked out when the screen refreshes, so it is only as current as the last device refresh.
 
+## Battery life
+
+The battery is used mostly by the device waking up, not by this site. Set a long refresh interval in Seeedash (for example 6 hours) and press the green button when you want current trains.
+
+The screen is a snapshot, so the bottom bar shows `Correct at <day> <time>`. This is the time of the rail data, not the time the button was pressed. The STALE banner is worked out when the screen refreshes and does not appear between refreshes.
+
 ## Keeping the schedule alive
 
 GitHub pauses scheduled workflows after 60 days with no repository activity. If the display shows the STALE banner for a long time, open the Actions tab and re-enable the workflow, or push any small commit. Workflow runs themselves do not count as activity.

@@ -43,10 +43,11 @@
 <div id="arr"></div>
 <div class="sec grid"><span>DEPARTURES</span><span class="c">To</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
 <div id="dep"></div>
-<div id="foot"><span id="upd">Loading...</span><span id="age"></span></div>
+<div id="foot"><span id="upd">Loading...</span><span id="hint"></span></div>
 <script>
 var STALE_MIN = 20;   // show warning when data is older than this
 var ROWS = 4;
+var HINT = 'Press green button to update';
 // Settings from the page address, e.g. ?drive=15&buffer=5&pickup=17:19
 //   drive  = minutes to drive from home to the station (default 15)
 //   buffer = extra minutes to allow (default 5)
@@ -93,6 +94,12 @@ function pickup(list) {
   }
   return null;
 }
+// The screen is a snapshot that may stay up for hours, so say when it was correct, with the day
+function stamp(d) {
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(new Date(d.generated)) + ' ' + d.updated;
+  } catch (e) { return d.updated; }
+}
 function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
 function html(list, hi) {
   var out = '';
@@ -120,11 +127,11 @@ function load() {
       document.getElementById('dep').innerHTML = html(d.departures, -1);
       var ageMin = Math.round((Date.now() - Date.parse(d.generated)) / 60000);
       var stale = isNaN(ageMin) || ageMin > STALE_MIN;
-      show(stale ? 'RAIL DATA STALE - last update ' + d.updated : '');
+      show(stale ? 'RAIL DATA STALE - last update ' + stamp(d) : '');
       var pb = document.getElementById('pick');
       if (pk && !stale) { pb.style.display = 'block'; pb.textContent = pk.text; } else { pb.style.display = 'none'; }
-      document.getElementById('upd').textContent = 'Updated ' + d.updated;
-      document.getElementById('age').textContent = isNaN(ageMin) ? '' : (ageMin <= 0 ? 'just now' : ageMin + ' min old');
+      document.getElementById('upd').textContent = 'Correct at ' + stamp(d);
+      document.getElementById('hint').textContent = HINT;
       document.getElementById('foot').className = stale ? 'stale' : '';
     } catch (e) { fail(); }
   };
@@ -136,6 +143,7 @@ function fail() {
   document.getElementById('pick').style.display = 'none';
   document.getElementById('foot').className = 'stale';
   document.getElementById('upd').textContent = 'No data';
+  document.getElementById('hint').textContent = HINT;
 }
 load();
 </script>
