@@ -1,4 +1,4 @@
-import sys
+import contextlib, io, sys
 from datetime import datetime, timezone
 sys.path.insert(0, ".")
 import build_data as b
@@ -56,13 +56,14 @@ def fake(url, key=None, tries=2):
 b.get_json = fake
 b.os.environ.pop("RAILDATA_URL", None)
 b.os.environ["RAILDATA_API_KEY"] = "test"
-reply = feed
-assert b.load_boards()[0] == "raildata.org.uk" and calls == [(want, "test")]
-for reply in (OSError("down"), {"fault": "bad key"}):
+with contextlib.redirect_stdout(io.StringIO()):  # hide the expected fallback warnings
+    reply = feed
+    assert b.load_boards()[0] == "raildata.org.uk" and calls == [(want, "test")]
+    for reply in (OSError("down"), {"fault": "bad key"}):
+        calls.clear()
+        assert b.load_boards()[0] == "railinfo.uk"
+        assert all(k is None for u, k in calls if "railinfo" in u)   # key never sent to the fallback
+    b.os.environ["RAILDATA_API_KEY"] = ""
     calls.clear()
-    assert b.load_boards()[0] == "railinfo.uk"
-    assert all(k is None for u, k in calls if "railinfo" in u)   # key never sent to the fallback
-b.os.environ["RAILDATA_API_KEY"] = ""
-calls.clear()
-assert b.load_boards()[0] == "railinfo.uk" and len(calls) == 2
+    assert b.load_boards()[0] == "railinfo.uk" and len(calls) == 2
 print("build_data tests passed")
