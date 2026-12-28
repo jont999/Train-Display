@@ -28,7 +28,7 @@ Add options to the page address in the Seeedash HTML widget:
 
 - `drive`: minutes to drive to the station (default 15).
 - `buffer`: extra minutes to allow (default 5).
-- `pickup`: scheduled arrival time of the train to collect, for example `17:19`. If left out, the page picks the next arrival you can still reach in time.
+- `pickup`: scheduled departure time of the train she is on, from where it started, for example `17:02`. If left out, the page picks the next arrival you can still reach in time.
 
 The top bar shows `LEAVE BY hh:mm` and the chosen row is outlined. The time is worked out when the screen refreshes, so it is only as current as the last device refresh.
 

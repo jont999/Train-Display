@@ -39,7 +39,7 @@
 <body>
 <div id="warn"></div>
 <div id="pick"></div>
-<div class="sec grid"><span>ARRIVALS</span><span class="c">From</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
+<div class="sec grid"><span>ARRIVALS <span class="c">(dep.)</span></span><span class="c">From</span><span class="c">Due here</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
 <div id="arr"></div>
 <div class="sec grid"><span>DEPARTURES</span><span class="c">To</span><span class="c">Expected</span><span class="c" style="text-align:center">Plat</span><span class="c" style="text-align:center">Status</span></div>
 <div id="dep"></div>
@@ -48,10 +48,11 @@
 var STALE_MIN = 20;   // show warning when data is older than this
 var ROWS = 4;
 var HINT = 'Press green button to update';
+// The arrivals list shows each train by the time it left its first station (r.dep), as Christina knows it.
 // Settings from the page address, e.g. ?drive=15&buffer=5&pickup=17:19
 //   drive  = minutes to drive from home to the station (default 15)
 //   buffer = extra minutes to allow (default 5)
-//   pickup = scheduled arrival time of the train to collect, HH:MM (optional)
+//   pickup = scheduled DEPARTURE time of the train she is on, from where it started, HH:MM (optional)
 //   now    = HH:MM, testing only
 var Q = {};
 location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
@@ -70,6 +71,7 @@ function londonNow() {
     return h * 60 + m;
   } catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
 }
+function late(r) { return r.level === 'late' || r.level === 'minor' ? ', ' + r.status.toLowerCase() : ''; }
 // Returns {index, text} for the arrival to collect, or null
 function pickup(list) {
   var now = londonNow(), lead = DRIVE + BUFFER, i, r, t;
@@ -78,19 +80,19 @@ function pickup(list) {
     var want = hhmm(mins(Q.pickup));
     for (i = 0; i < list.length; i++) {
       r = list[i];
-      if (r.time === want) {
+      if (r.dep === want) {
         if (r.level === 'cancelled') return { index: i, text: want + ' from ' + r.name + ' CANCELLED' };
         t = arrive(r) - lead;
-        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for ' + r.exp + ' from ' + r.name };
+        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for the ' + r.dep + ' from ' + r.name + ' (due ' + r.exp + late(r) + ')' };
       }
     }
-    return { index: -1, text: 'Pickup train ' + want + ' not on the board' };
+    return { index: -1, text: 'No train departing ' + want + ' on the board' };
   }
   for (i = 0; i < list.length; i++) {
     r = list[i];
     if (!r || r.level === 'cancelled') continue;
     t = arrive(r) - lead;
-    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for ' + r.exp + ' from ' + r.name };
+    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for the ' + (r.dep || '--:--') + ' from ' + r.name + ' (due ' + r.exp + late(r) + ')' };
   }
   return null;
 }
@@ -101,12 +103,12 @@ function stamp(d) {
   } catch (e) { return d.updated; }
 }
 function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-function html(list, hi) {
+function html(list, hi, byDep) {
   var out = '';
   for (var i = 0; i < ROWS; i++) {
     var r = list && list[i];
     if (!r) { out += '<div class="row grid empty"><span>-</span></div>'; continue; }
-    out += '<div class="row grid ' + esc(r.level) + (i === hi ? ' pick' : '') + '"><span class="t">' + esc(r.time) + '</span>' +
+    out += '<div class="row grid ' + esc(r.level) + (i === hi ? ' pick' : '') + '"><span class="t">' + esc(byDep ? (r.dep || '--:--') : r.time) + '</span>' +
       '<span class="n">' + esc(r.name) + '</span><span class="e">' + esc(r.exp) + '</span>' +
       '<span class="p">' + esc(r.plat) + '</span><span class="s">' + esc(r.status) + '</span></div>';
   }
@@ -123,7 +125,7 @@ function load() {
     try {
       var d = JSON.parse(x.responseText);
       var pk = pickup(d.arrivals || []);
-      document.getElementById('arr').innerHTML = html(d.arrivals, pk ? pk.index : -1);
+      document.getElementById('arr').innerHTML = html(d.arrivals, pk ? pk.index : -1, true);
       document.getElementById('dep').innerHTML = html(d.departures, -1);
       var ageMin = Math.round((Date.now() - Date.parse(d.generated)) / 60000);
       var stale = isNaN(ageMin) || ageMin > STALE_MIN;
