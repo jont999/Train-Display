@@ -71,6 +71,7 @@ function londonNow() {
     return h * 60 + m;
   } catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
 }
+function late(r) { return r.level === 'late' || r.level === 'minor' ? ', ' + r.status.toLowerCase() : ''; }
 // Returns {index, text} for the arrival to collect, or null
 function pickup(list) {
   var now = londonNow(), lead = DRIVE + BUFFER, i, r, t;
@@ -82,7 +83,7 @@ function pickup(list) {
       if (r.dep === want) {
         if (r.level === 'cancelled') return { index: i, text: want + ' from ' + r.name + ' CANCELLED' };
         t = arrive(r) - lead;
-        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for the ' + r.dep + ' from ' + r.name + ' (due ' + r.exp + ')' };
+        return { index: i, text: (t <= now ? 'LEAVE NOW' : 'LEAVE BY ' + hhmm(t)) + '  for the ' + r.dep + ' from ' + r.name + ' (due ' + r.exp + late(r) + ')' };
       }
     }
     return { index: -1, text: 'No train departing ' + want + ' on the board' };
@@ -91,7 +92,7 @@ function pickup(list) {
     r = list[i];
     if (!r || r.level === 'cancelled') continue;
     t = arrive(r) - lead;
-    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for the ' + (r.dep || '--:--') + ' from ' + r.name + ' (due ' + r.exp + ')' };
+    if (t >= now) return { index: i, text: 'LEAVE BY ' + hhmm(t) + '  for the ' + (r.dep || '--:--') + ' from ' + r.name + ' (due ' + r.exp + late(r) + ')' };
   }
   return null;
 }
