@@ -134,12 +134,24 @@ def raildata_row(s, sched_key, est_key, place_key):
             "plat": str(s.get("platform") or "-"), "status": status, "level": level}
 
 
+def origin_departure(s):
+    """Scheduled departure from the train's first stop, the time Christina knows it by."""
+    for group in s.get("previousCallingPoints") or []:
+        points = group.get("callingPoint") if isinstance(group, dict) else group
+        for p in points or []:
+            t = hhmm(p.get("st"))
+            if t != "--:--":
+                return t
+    return "--:--"
+
+
 def raildata_boards(data):
     """Split the combined board. A through train has both times, so it is on both lists."""
     if data.get("crs") != CRS:
         raise ValueError("unexpected response shape from raildata.org.uk")
     trains = data.get("trainServices") or []  # null when no trains are due
-    return ([raildata_row(s, "sta", "eta", "origin") for s in trains if s.get("sta")][:ROWS],
+    return ([dict(raildata_row(s, "sta", "eta", "origin"), dep=origin_departure(s))
+             for s in trains if s.get("sta")][:ROWS],
             [raildata_row(s, "std", "etd", "destination") for s in trains if s.get("std")][:ROWS])
 
 
@@ -171,4 +183,7 @@ if __name__ == "__main__":
     print("wrote", out, payload["updated"], "from", payload["source"])
     for kind in ("arrivals", "departures"):  # shown in the workflow log, for checking
         for r in payload[kind]:
-            print(" ", kind, r["time"], r["name"], "| exp", r["exp"], "| plat", r["plat"], "|", r["status"])
+            print(" ", kind, r["time"], r["name"], "| dep", r.get("dep", "n/a"), "| exp", r["exp"], "| plat", r["plat"], "|", r["status"])
+    if payload["source"] == "raildata.org.uk" and payload["arrivals"] and \
+            all(r["dep"] == "--:--" for r in payload["arrivals"]):
+        print("::warning::No departure times found in the arrivals. Check previousCallingPoints in the feed.")
